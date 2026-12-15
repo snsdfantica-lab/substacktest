@@ -1,0 +1,66 @@
+# Copy to config.yaml (same folder) and edit. config.yaml is gitignored.
+
+# --- Inputs -------------------------------------------------------------
+workbook: C:/Users/you/Documents/coverage.xlsx
+
+sheets:
+  coverage: Coverage
+  positions: Positions
+  strategies: Strategies
+
+# Map the dashboard's field names (left) to the column headers in YOUR workbook
+# (right), so you don't need to reformat an existing sheet. Leave a field out if
+# your workbook doesn't have it.
+columns:
+  coverage:
+    ticker: Ticker              # Bloomberg ticker, e.g. "NVDA US Equity"
+    name: Name
+    analyst: Analyst
+    sector: Sector
+    eps_fy1: Internal EPS FY1
+    eps_fy2: Internal EPS FY2
+    target_multiple: Target Multiple
+    target_basis: Target Basis  # FY1 or FY2 (blank = FY2)
+    bear_eps: Bear EPS
+    bear_multiple: Bear Multiple
+    bear_price: Bear Price      # optional override; used instead of EPS x multiple
+  positions:
+    strategy: Strategy
+    ticker: Ticker
+    quantity: Quantity          # signed shares/contracts: + long, - short
+    role: Role                  # Core or Hedge (blank = Core)
+  strategies:
+    strategy: Strategy
+    benchmark: Benchmark        # Bloomberg ticker, e.g. "SOX Index"
+
+# --- Outputs ------------------------------------------------------------
+output_dir: C:/Users/you/Documents/pm_dashboard_output    # or a shared-drive folder
+history_db: C:/Users/you/Documents/pm_dashboard_output/history.sqlite
+
+# --- Bloomberg ----------------------------------------------------------
+bloomberg:
+  host: localhost
+  port: 8194
+  # How a ticker links into the Terminal. {ticker} is URL-encoded, {fn} is the
+  # function (ANR, CN, ERN, DES). Run check_bbg.py and open link_test.html to see
+  # which format your Terminal opens, then put it here. Blank = copy-to-clipboard
+  # buttons only (always works: paste into the Terminal and press <GO>).
+  link_format: ""
+
+# --- News (non-Bloomberg) -----------------------------------------------
+news:
+  lookback_days: 7
+  # SEC asks automated clients to identify themselves: put your firm name and a
+  # work email here, e.g. "Acme Capital research@acme.com".
+  sec_user_agent: ""
+  twse_mops: true
+  # Optional: the Substack digest's cache folder, to show notes that mention a ticker.
+  digest_cache_dir: ""
+
+# --- Analytics ----------------------------------------------------------
+broker_actions_days: 30
+correlation_windows: [60, 252]
+upcoming_earnings_days: 14
+
+# --- Serving (only once IT approves) ------------------------------------
+serve_port: 8050

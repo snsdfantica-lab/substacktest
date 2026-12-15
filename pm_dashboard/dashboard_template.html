@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PM Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+    --ring: rgba(11,11,11,0.10); --chip: #f1f1f1; --accent: #1b64be;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894;          /* core, hedge, net */
+    --pos: 37,125,224; --neg: 236,70,71;                   /* diverging poles (rgb) */
+    --up: #006c10; --down: #c0302f; --warn-bg: #fff4d6; --warn-ink: #6b4a00; --crit: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+      --ring: rgba(255,255,255,0.10); --chip: #262626; --accent: #6aabf1;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888;
+      --pos: 51,140,237; --neg: 235,98,99;
+      --up: #53c556; --down: #ff8a80; --warn-bg: #3a2f10; --warn-ink: #f5d78a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1440px; margin: 0 auto; padding: 20px 24px 60px; }
+  header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  .muted { color: var(--ink-2); }
+  .banner { border-radius: 8px; padding: 10px 14px; margin: 12px 0 0; background: var(--warn-bg); color: var(--warn-ink); }
+  .banner b { font-weight: 600; }
+  details.warnings { margin-top: 8px; color: var(--ink-2); font-size: 13px; }
+  nav.tabs { display: flex; gap: 4px; margin: 18px 0 16px; border-bottom: 1px solid var(--grid); }
+  nav.tabs button { font: inherit; font-size: 15px; background: none; border: 0; color: var(--ink-2); padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+  section[role="tabpanel"][hidden] { display: none; }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chip { background: var(--surface); border: 1px solid var(--ring); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .chip b { font-variant-numeric: tabular-nums; }
+  .soon { border-color: var(--crit); }
+  select, input[type=search] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; }
+  input[type=search] { min-width: 220px; }
+  .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  th { font-size: 12px; font-weight: 600; color: var(--ink-2); position: sticky; top: 0; background: var(--surface); }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--ink); }
+  th .arrow { font-size: 10px; }
+  td.l, th.l { text-align: left; }
+  tbody tr.main { cursor: pointer; }
+  tbody tr.main:hover td { background: var(--chip); }
+  tr.detail td { background: var(--page); white-space: normal; text-align: left; padding: 12px 16px 16px; }
+  tr.sub td { font-weight: 600; background: var(--chip); }
+  .tk { font-weight: 600; }
+  .nm { color: var(--ink-2); font-size: 12px; display: block; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .flag { color: var(--crit); font-weight: 600; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--ink-2); }
+  .detailgrid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; max-width: 1150px; }
+  .detailgrid h3 { font-size: 13px; margin: 0 0 6px; }
+  .detailgrid table td, .detailgrid table th { padding: 4px 8px; font-size: 13px; }
+  .news a { color: var(--accent); }
+  .news li { margin-bottom: 4px; }
+  .news ul { padding-left: 18px; margin: 0; }
+  .bbg { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .bbg a, .bbg button { font: inherit; font-size: 12px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 3px 8px; cursor: pointer; text-decoration: none; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .card h3 { margin: 0 0 2px; font-size: 16px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .kv span:nth-child(odd) { color: var(--ink-2); }
+  .big { font-size: 26px; font-weight: 600; }
+  .bigrow { display: flex; gap: 22px; margin-top: 8px; }
+  .bigrow .lbl { font-size: 12px; color: var(--ink-2); }
+  h2 { font-size: 16px; margin: 26px 0 8px; }
+  .smalls { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  svg text { fill: var(--ink-2); font-size: 11px; }
+  svg .grid { stroke: var(--grid); stroke-width: 1; }
+  svg .axis { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15); font-variant-numeric: tabular-nums; z-index: 10; }
+  .tip .sw { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile .period { font-size: 12px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  .tile .net { font-size: 24px; font-weight: 600; margin: 2px 0 6px; }
+  .tile .legs { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tile .legs span:nth-child(odd) { color: var(--ink-2); }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink-2); margin: 4px 0 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .note { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+  details.tableview summary { cursor: pointer; color: var(--ink-2); font-size: 12px; margin-top: 6px; }
+  .bc { color: var(--ink-2); font-style: italic; }
+  @media (max-width: 900px) { .tiles, .two, .detailgrid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PM Dashboard</h1>
+    <span class="muted" id="asof"></span>
+  </header>
+  <div id="banners"></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-coverage" aria-controls="coverage">Coverage universe</button>
+    <button role="tab" id="tab-positions" aria-controls="positions">Positions</button>
+    <button role="tab" id="tab-performance" aria-controls="performance">Hedge performance</button>
+  </nav>
+
+  <section role="tabpanel" id="coverage" aria-labelledby="tab-coverage">
+    <div class="chips" id="upcoming"></div>
+    <div class="row">
+      <select id="f-analyst" aria-label="Analyst"><option value="">All analysts</option></select>
+      <select id="f-sector" aria-label="Sector"><option value="">All sectors</option></select>
+      <input type="search" id="f-q" placeholder="Search ticker or name" aria-label="Search">
+      <span class="muted" id="cov-count"></span>
+    </div>
+    <div class="tablewrap"><table id="cov-table"></table></div>
+    <p class="note">Target price = target multiple × internal EPS on the stated basis. Bear price = bear EPS × bear multiple, unless a bear price is entered. Skew = upside ÷ |downside|. Click a row for broker actions, news and Bloomberg links.</p>
+  </section>
+
+  <section role="tabpanel" id="positions" aria-labelledby="tab-positions" hidden>
+    <div class="cards" id="strat-cards"></div>
+    <h2>Rolling 60-day correlation to each strategy's benchmark</h2>
+    <div class="smalls" id="corr-smalls"></div>
+    <p class="note">Correlation, beta and the rolling series use <b>today's holdings run back through history</b> ("current-book backcast"), not historical P&amp;L. Beta-adjusted hedge ratio uses each name's 1-year beta to its strategy's benchmark.</p>
+    <h2>Positions by strategy</h2>
+    <div class="tablewrap"><table id="pos-table"></table></div>
+  </section>
+
+  <section role="tabpanel" id="performance" aria-labelledby="tab-performance" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <select id="f-strat" aria-label="Strategy"></select>
+      <span class="muted" id="hit"></span>
+    </div>
+    <div id="perf-empty" class="card" hidden></div>
+    <div id="perf-body">
+      <div class="tiles" id="tiles"></div>
+      <h2>Cumulative P&amp;L: core vs hedge</h2>
+      <div class="card">
+        <div class="legend"><span><i style="background:var(--s1)"></i>Core</span><span><i style="background:var(--s2)"></i>Hedge</span><span><i style="background:var(--s3)"></i>Net</span></div>
+        <div id="cum-chart"></div>
+        <details class="tableview"><summary>Show as table</summary><div class="tablewrap"><table id="cum-table"></table></div></details>
+      </div>
+      <p class="note">Daily P&amp;L = prior-day holdings × change in USD close. It excludes intraday trading, fees and dividends. <span class="bc">Backcast</span> rows are current positions run back in time, not a real track record. Hedge offset = −hedge P&amp;L ÷ core P&amp;L ("n/m" when core barely moved). A date marked * was filled from Bloomberg closes for a day the PC was off.</p>
+      <h2>Monthly</h2>
+      <div class="tablewrap"><table id="month-table"></table></div>
+      <div class="two">
+        <div><h2>Last 20 trading days</h2><div class="tablewrap"><table id="recent-table"></table></div></div>
+        <div><h2>Worst core days</h2><div class="tablewrap"><table id="worst-table"></table></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip" hidden></div>
+
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+(() => {
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+
+// ---------- formatting ----------
+const isNum = v => typeof v === "number" && isFinite(v);
+const fmt = (v, d = 2) => isNum(v) ? v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
+const pct = (v, d = 1, sign = true) => {
+  if (!isNum(v)) return "—";
+  const t = (v * 100).toFixed(d);
+  return (Number(t) === 0 ? (0).toFixed(d) : (sign && v > 0 ? "+" : "") + t) + "%";
+};
+// Hedge offset is only meaningful when core moved enough; beyond ±300% it's noise.
+const offs = v => !isNum(v) ? "—" : Math.abs(v) > 3 ? "n/m" : pct(v, 0, false);
+const money = v => {
+  if (!isNum(v)) return "—";
+  const a = Math.abs(v), s = v < 0 ? "−" : "";
+  if (a >= 1e9) return `${s}$${(a / 1e9).toFixed(2)}bn`;
+  if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(2)}m`;
+  if (a >= 1e3) return `${s}$${(a / 1e3).toFixed(0)}k`;
+  return `${s}$${a.toFixed(0)}`;
+};
+const axisMoney = v => {
+  const a = Math.abs(v), s = v < -1e-9 ? "−" : "";
+  const [d, u] = a >= 1e9 ? [1e9, "bn"] : a >= 1e6 ? [1e6, "m"] : a >= 1e3 ? [1e3, "k"] : [1, ""];
+  const n = a / d;
+  return `${s}$${Number.isInteger(Math.round(n * 10) / 10) ? n.toFixed(0) : n.toFixed(1)}${u}`;
+};
+const smoney = v => (isNum(v) && v > 0 ? "+" : "") + money(v);
+const cls = v => isNum(v) ? (v > 0 ? "up" : v < 0 ? "down" : "") : "";
+const px = v => isNum(v) ? (Math.abs(v) >= 1000 ? fmt(v, 0) : fmt(v, 2)) : "—";
+const dshort = s => s ? new Date(s + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
+
+function h(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+const td = (text, c) => h("td", { class: c }, text);
+
+// ---------- header ----------
+$("asof").textContent = `Data as of ${new Date(D.generated_at).toLocaleString()}`;
+const ban = $("banners");
+if (D.sample) ban.append(h("div", { class: "banner" }, h("b", {}, "Sample data. "), "Every name, estimate, position and price on this page is made up."));
+if (D.stale) ban.append(h("div", { class: "banner" }, h("b", {}, `Stale since ${new Date(D.stale.since).toLocaleString()}. `),
+  `Bloomberg wasn't reachable at ${new Date(D.stale.checked_at).toLocaleTimeString()}: ${D.stale.reason}`));
+if (D.warnings && D.warnings.length) {
+  ban.append(h("details", { class: "warnings" }, h("summary", {}, `${D.warnings.length} data warning${D.warnings.length > 1 ? "s" : ""}`),
+    h("ul", {}, D.warnings.map(w => h("li", {}, w)))));
+}
+
+// ---------- Bloomberg links ----------
+function bbgLink(ticker, fn, label) {
+  const cmd = `${ticker} ${fn} <GO>`;
+  if (D.bbg_link_format) {
+    const href = D.bbg_link_format.replace("{ticker}", encodeURIComponent(ticker)).replace("{fn}", encodeURIComponent(fn));
+    return h("a", { href, title: cmd }, label || fn);
+  }
+  const b = h("button", { title: `Copy "${cmd}" to paste into the Terminal` }, label || fn);
+  b.addEventListener("click", ev => {
+    ev.stopPropagation();
+    navigator.clipboard?.writeText(cmd).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = label || fn, 1200); });
+  });
+  return b;
+}
+
+// ---------- tabs ----------
+const tabs = ["coverage", "positions", "performance"];
+function show(id) {
+  if (!tabs.includes(id)) id = "coverage";
+  for (const t of tabs) {
+    $("tab-" + t).setAttribute("aria-selected", t === id);
+    $(t).hidden = t !== id;
+  }
+  history.replaceState(null, "", "#" + id);
+  if (id === "performance") renderPerf();
+  if (id === "positions") renderCorr();
+}
+tabs.forEach(t => $("tab-" + t).addEventListener("click", () => show(t)));
+
+// ---------- tooltip ----------
+const tip = $("tip");
+function showTip(ev, nodes) { tip.replaceChildren(...nodes); tip.hidden = false; moveTip(ev); }
+function moveTip(ev) {
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => tip.hidden = true;
+
+// ================= TAB 1: COVERAGE =================
+const upc = $("upcoming");
+if (D.upcoming.length) {
+  upc.append(h("span", { class: "muted", style: "align-self:center" }, `Reporting in the next ${D.settings.upcoming_days} days:`));
+  D.upcoming.forEach(u => upc.append(h("span", { class: "chip" + (u.days <= 7 ? " soon" : ""), title: u.name },
+    h("b", {}, u.ticker.split(" ")[0]), ` · ${u.days === 0 ? "today" : u.days + "d"} · ${dshort(u.date)}`)));
+} else upc.append(h("span", { class: "muted" }, `No covered names report in the next ${D.settings.upcoming_days} days.`));
+
+const uniq = k => [...new Set(D.coverage.map(r => r[k]).filter(Boolean))].sort();
+uniq("analyst").forEach(a => $("f-analyst").add(new Option(a, a)));
+uniq("sector").forEach(a => $("f-sector").add(new Option(a, a)));
+
+const COV_COLS = [
+  { k: "ticker", t: "Ticker", l: true },
+  { k: "price", t: "Price" }, { k: "chg_1d", t: "1D" },
+  { k: "eps_fy2", t: "Int. EPS FY2" }, { k: "vs_street_fy2", t: "vs street" },
+  { k: "target_multiple", t: "Tgt multiple" }, { k: "target_price", t: "Target" }, { k: "upside", t: "Upside" },
+  { k: "bear_price", t: "Bear" }, { k: "downside", t: "Downside" }, { k: "skew", t: "Skew" },
+  { k: "days_to_earnings", t: "Earnings" },
+  { k: "last_action", t: "Latest broker action", l: true }, { k: "news_n", t: "News" },
+];
+D.coverage.forEach(r => { r.last_action = r.actions[0] ? r.actions[0].date : ""; r.news_n = r.news.length; });
+let covSort = { k: "days_to_earnings", dir: 1 };
+const open = new Set();
+
+function sortRows(rows, s) {
+  return rows.slice().sort((a, b) => {
+    const x = a[s.k], y = b[s.k];
+    const nx = x == null || x === "", ny = y == null || y === "";
+    if (nx || ny) return nx - ny;                         // blanks always last
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * s.dir;
+  });
+}
+function headRow(cols, state, onSort) {
+  return h("thead", {}, h("tr", {}, cols.map(c => {
+    const on = state && state.k === c.k;
+    return h("th", { class: (c.l ? "l " : "") + (onSort ? "sortable" : ""), onclick: onSort ? () => onSort(c.k) : null,
+      "aria-sort": on ? (state.dir > 0 ? "ascending" : "descending") : null },
+      c.t, on ? h("span", { class: "arrow" }, state.dir > 0 ? " ▲" : " ▼") : "");
+  })));
+}
+
+function actionCell(a) {
+  if (!a) return "—";
+  const arrow = a.action === "Upgrade" ? "↑ " : a.action === "Downgrade" ? "↓ " : "★ ";
+  return h("span", { class: a.action === "Upgrade" ? "up" : a.action === "Downgrade" ? "down" : "" },
+    `${arrow}${a.firm} · ${a.action}${a.rating ? " to " + a.rating : ""} · ${dshort(a.date)}`);
+}
+
+function detailRow(r, span) {
+  const acts = r.actions.length
+    ? h("table", {}, h("thead", {}, h("tr", {}, ["Date", "Firm", "Action", "Rating", "Target"].map((t, i) => h("th", { class: i < 4 ? "l" : "" }, t)))),
+        h("tbody", {}, r.actions.map(a => h("tr", {}, td(dshort(a.date), "l"), td(a.firm, "l"),
+          h("td", { class: "l " + (a.action === "Upgrade" ? "up" : a.action === "Downgrade" ? "down" : "") },
+            (a.action === "Upgrade" ? "↑ " : a.action === "Downgrade" ? "↓ " : "★ ") + a.action),
+          td(a.rating, "l"), td(px(a.target))))))
+    : h("p", { class: "muted" }, `No upgrades, downgrades or initiations in the last ${D.settings.broker_actions_days} days.`);
+  const news = r.news.length
+    ? h("ul", {}, r.news.map(n => h("li", {}, h("span", { class: "tag" }, n.source), " ", dshort(n.date), " ",
+        /^https?:\/\//.test(n.url) ? h("a", { href: n.url, target: "_blank", rel: "noopener" }, n.title) : n.title)))
+    : h("p", { class: "muted" }, `No filings or announcements in the last ${D.settings.news_days} days. Bloomberg news: use CN.`);
+  const facts = h("div", { class: "kv" },
+    h("span", {}, "Internal EPS FY1 / FY2"), h("span", {}, `${fmt(r.eps_fy1)} / ${fmt(r.eps_fy2)} ${r.ccy}`),
+    h("span", {}, "Street EPS FY1 / FY2"), h("span", {}, `${fmt(r.street_fy1)} / ${fmt(r.street_fy2)}`),
+    h("span", {}, "P/E on internal FY2"), h("span", {}, isNum(r.pe_internal) ? fmt(r.pe_internal, 1) + "x" : "—"),
+    h("span", {}, "Street target"), h("span", {}, px(r.street_target)),
+    h("span", {}, "Next earnings"), h("span", {}, r.earnings_date || "—"));
+  return h("tr", { class: "detail" }, h("td", { colspan: span },
+    h("div", { class: "detailgrid" },
+      h("div", {}, h("h3", {}, `Broker actions, last ${D.settings.broker_actions_days} days`), acts),
+      h("div", { class: "news" }, h("h3", {}, `News & filings, last ${D.settings.news_days} days`), news, facts)),
+    h("div", { class: "bbg" }, h("span", { class: "muted" }, "Bloomberg:"),
+      bbgLink(r.ticker, "ANR", "ANR (broker recs)"), bbgLink(r.ticker, "CN", "CN (news)"),
+      bbgLink(r.ticker, "ERN", "ERN (earnings)"), bbgLink(r.ticker, "DES", "DES"))));
+}
+
+function renderCoverage() {
+  const an = $("f-analyst").value, se = $("f-sector").value, q = $("f-q").value.trim().toLowerCase();
+  const rows = sortRows(D.coverage.filter(r => (!an || r.analyst === an) && (!se || r.sector === se) &&
+    (!q || r.ticker.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q))), covSort);
+  $("cov-count").textContent = `${rows.length} of ${D.coverage.length} names`;
+  const body = h("tbody");
+  for (const r of rows) {
+    const tr = h("tr", { class: "main", onclick: () => { open.has(r.ticker) ? open.delete(r.ticker) : open.add(r.ticker); renderCoverage(); } },
+      h("td", { class: "l" }, h("span", { class: "tk" }, r.ticker.replace(/ Equity$/, "")), h("span", { class: "nm" }, r.name)),
+      td(px(r.price)), td(pct(r.chg_1d), cls(r.chg_1d)),
+      td(fmt(r.eps_fy2)), td(pct(r.vs_street_fy2), cls(r.vs_street_fy2)),
+      td(isNum(r.target_multiple) ? `${fmt(r.target_multiple, 1)}x ${r.target_basis}` : "—"),
+      td(px(r.target_price)), td(pct(r.upside), cls(r.upside)),
+      td(px(r.bear_price)), td(pct(r.downside), cls(r.downside)),
+      td(isNum(r.skew) ? fmt(r.skew, 1) + "x" : "—"),
+      h("td", { class: r.days_to_earnings != null && r.days_to_earnings <= 7 ? "flag" : "" },
+        r.days_to_earnings == null ? "—" : `${r.days_to_earnings}d · ${dshort(r.earnings_date)}`),
+      h("td", { class: "l" }, actionCell(r.actions[0])),
+      td(r.news.length || "—"));
+    body.append(tr);
+    if (open.has(r.ticker)) body.append(detailRow(r, COV_COLS.length));
+  }
+  $("cov-table").replaceChildren(headRow(COV_COLS, covSort, k => {
+    covSort = { k, dir: covSort.k === k ? -covSort.dir : (["ticker", "days_to_earnings", "downside"].includes(k) ? 1 : -1) };
+    renderCoverage();
+  }), body);
+}
+["f-analyst", "f-sector"].forEach(id => $(id).addEventListener("change", renderCoverage));
+$("f-q").addEventListener("input", renderCoverage);
+
+// ================= TAB 2: POSITIONS =================
+function renderCards() {
+  const wins = D.settings.windows;
+  $("strat-cards").replaceChildren(...D.strategies.map(s => h("div", { class: "card" },
+    h("h3", {}, s.strategy), h("div", { class: "muted" }, `vs ${s.benchmark} · ${s.positions} positions`),
+    h("div", { class: "bigrow" },
+      h("div", {}, h("div", { class: "lbl" }, "Hedge ratio"), h("div", { class: "big" }, pct(s.hedge_ratio, 0, false))),
+      h("div", {}, h("div", { class: "lbl" }, "Beta-adjusted"), h("div", { class: "big" }, pct(s.beta_hedge_ratio, 0, false)))),
+    h("div", { class: "kv" },
+      h("span", {}, "Core long"), h("span", {}, money(s.core_long)),
+      h("span", {}, "Core short"), h("span", {}, money(s.core_short)),
+      h("span", {}, "Hedge"), h("span", {}, money(s.hedge)),
+      h("span", {}, "Net"), h("span", {}, money(s.net)),
+      h("span", {}, "Gross"), h("span", {}, money(s.gross)),
+      h("span", {}, "Net beta-adjusted"), h("span", {}, money(s.net_beta_usd)),
+      ...wins.flatMap(w => [h("span", {}, `Correlation, ${w}d`), h("span", {}, fmt(s.corr[w], 2))]),
+      h("span", {}, "Beta to benchmark (1y)"), h("span", {}, fmt(s.beta, 2))),
+    s.missing_prices.length ? h("p", { class: "note flag" }, `No price: ${s.missing_prices.join(", ")}`) : null)));
+}
+
+let corrDone = false;
+function renderCorr() {
+  if (corrDone) return; corrDone = true;
+  const box = $("corr-smalls");
+  for (const s of D.strategies) {
+    const card = h("div", { class: "card" }, h("div", {}, h("b", {}, s.strategy), h("span", { class: "muted" }, ` vs ${s.benchmark}`)));
+    const pts = s.rolling_corr;
+    if (pts.length < 2) { card.append(h("p", { class: "muted" }, "Not enough history.")); box.append(card); continue; }
+    card.append(lineChart({
+      dates: pts.map(p => p[0]), series: [{ name: "60d correlation", color: "var(--s1)", values: pts.map(p => p[1]) }],
+      yMin: -1, yMax: 1, width: 420, height: 190, yFmt: v => v.toFixed(1), tipFmt: v => fmt(v, 2), label: false,
+    }));
+    card.append(h("details", { class: "tableview" }, h("summary", {}, "Show as table"),
+      h("div", { class: "tablewrap", style: "max-height:220px" }, h("table", {},
+        h("thead", {}, h("tr", {}, h("th", { class: "l" }, "Date"), h("th", {}, "Correlation"))),
+        h("tbody", {}, pts.slice().reverse().map(p => h("tr", {}, td(p[0], "l"), td(fmt(p[1], 2)))))))));
+    box.append(card);
+  }
+}
+
+function renderPositions() {
+  const cols = [{ t: "Ticker", l: true }, { t: "Role", l: true }, { t: "Quantity" }, { t: "Price" }, { t: "Notional (USD)" },
+                { t: "% of strategy gross" }, { t: "Beta" }, { t: "Benchmark", l: true }, { t: "Earnings" }];
+  const body = h("tbody");
+  for (const s of D.strategies) {
+    const rows = D.positions.filter(p => p.strategy === s.strategy)
+      .sort((a, b) => (a.role > b.role) - (a.role < b.role) || Math.abs(b.notional_usd || 0) - Math.abs(a.notional_usd || 0));
+    body.append(h("tr", { class: "sub" }, h("td", { class: "l", colspan: 4 }, s.strategy), td(money(s.net)), td(`gross ${money(s.gross)}`), td(""), h("td", { class: "l" }, s.benchmark), td("")));
+    for (const p of rows) body.append(h("tr", {},
+      td(p.ticker.replace(/ Equity$/, ""), "l"), h("td", { class: "l" }, h("span", { class: "tag" }, p.role)),
+      td(fmt(p.quantity, 0)), td(px(p.price)), td(money(p.notional_usd), cls(p.notional_usd)),
+      td(isNum(p.notional_usd) && s.gross ? pct(Math.abs(p.notional_usd) / s.gross, 1, false) : "—"),
+      td(fmt(p.beta, 2)), td(p.benchmark, "l"),
+      h("td", { class: p.days_to_earnings != null && p.days_to_earnings <= 7 ? "flag" : "" }, p.days_to_earnings == null ? "—" : p.days_to_earnings + "d")));
+  }
+  $("pos-table").replaceChildren(h("thead", {}, h("tr", {}, cols.map(c => h("th", { class: c.l ? "l" : "" }, c.t)))), body);
+}
+
+// ---------- line chart (SVG) ----------
+function niceStep(range, n) {
+  const raw = range / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+}
+function lineChart({ dates, series, yMin, yMax, width = 1000, height = 280, yFmt, tipFmt, label = true, shadeUntil = null, shadeLabel = "" }) {
+  const W = width, H = height, m = { t: 12, r: label ? 70 : 12, b: 22, l: W < 600 ? 34 : 76 };
+  const all = series.flatMap(s => s.values).filter(isNum);
+  let lo = yMin ?? Math.min(0, ...all), hi = yMax ?? Math.max(0, ...all);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  let step = niceStep(hi - lo, 5);
+  if (yMin == null) { lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; }
+  else step = (hi - lo) / 4;
+  const x = i => m.l + (i / Math.max(1, dates.length - 1)) * (W - m.l - m.r);
+  const y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (t, a) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": series.map(s => s.name).join(", ") + " over time" });
+  if (shadeUntil != null && shadeUntil > 0) {
+    svg.append(el("rect", { x: m.l, y: m.t, width: x(shadeUntil) - m.l, height: H - m.t - m.b, fill: "var(--chip)" }));
+    const t = el("text", { x: m.l + 6, y: m.t + 12 }); t.textContent = shadeLabel; svg.append(t);
+  }
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    svg.append(el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid" }));
+    const t = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }); t.textContent = yFmt(v); svg.append(t);
+  }
+  if (lo < 0 && hi > 0) svg.append(el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "axis" }));
+  const nx = Math.min(W < 600 ? 4 : 6, dates.length);
+  for (let i = 0; i < nx; i++) {
+    const idx = Math.round(i * (dates.length - 1) / Math.max(1, nx - 1));
+    const t = el("text", { x: x(idx), y: H - 6, "text-anchor": i === 0 ? "start" : i === nx - 1 ? "end" : "middle" });
+    t.textContent = new Date(dates[idx] + "T00:00:00").toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+    svg.append(t);
+  }
+  const ends = [];
+  for (const s of series) {
+    let d = "", pen = false;
+    s.values.forEach((v, i) => { if (!isNum(v)) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); pen = true; });
+    svg.append(el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const lastI = s.values.length - 1;
+    if (label && isNum(s.values[lastI])) ends.push({ s, y: y(s.values[lastI]) });
+  }
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;   // de-collide
+  for (const e of ends) { const t = el("text", { x: W - m.r + 6, y: e.y + 4, style: "fill:var(--ink)" }); t.textContent = e.s.name; svg.append(t); }
+
+  const cross = el("line", { y1: m.t, y2: H - m.b, class: "axis", visibility: "hidden" });
+  const dots = series.map(s => { const c = el("circle", { r: 4, fill: s.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }); svg.append(c); return c; });
+  svg.append(cross);
+  const hit = el("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent" });
+  hit.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect();
+    const fx = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(dates.length - 1, Math.round((fx - m.l) / (W - m.l - m.r) * (dates.length - 1))));
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    series.forEach((s, k) => { const v = s.values[i]; if (isNum(v)) { dots[k].setAttribute("cx", x(i)); dots[k].setAttribute("cy", y(v)); dots[k].setAttribute("visibility", "visible"); } else dots[k].setAttribute("visibility", "hidden"); });
+    showTip(ev, [h("div", { style: "font-weight:600;margin-bottom:4px" }, dates[i]),
+      ...series.map(s => h("div", {}, h("span", { class: "sw", style: `background:${s.color}` }), `${s.name}: ${tipFmt(s.values[i])}`))]);
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); hideTip(); });
+  svg.append(hit);
+  return svg;
+}
+
+// ================= TAB 3: HEDGE PERFORMANCE =================
+const P = D.performance;
+P.strategies.forEach(s => $("f-strat").add(new Option(s, s)));
+$("f-strat").addEventListener("change", renderPerf);
+
+function divergingCell(v, max) {
+  if (!isNum(v) || !max) return td(money(v));
+  const a = Math.min(1, Math.abs(v) / max) * 0.38;
+  return h("td", { style: `background: rgba(var(${v >= 0 ? "--pos" : "--neg"}), ${a.toFixed(3)})` }, smoney(v));
+}
+
+function renderPerf() {
+  const empty = !P.strategies.length;
+  $("perf-empty").hidden = !empty; $("perf-body").hidden = empty;
+  if (empty) { $("perf-empty").textContent = D.history_note || "No history yet. Run the refresh with --backfill-days 250 to seed it."; return; }
+  const S = P.by_strategy[$("f-strat").value || P.strategies[0]];
+  const hr = S.hit_rate.real.n ? S.hit_rate.real : S.hit_rate.all;
+  $("hit").textContent = hr.n ? `Hedge made money on ${pct(hr.rate, 0, false)} of ${hr.n} core down-days${S.hit_rate.real.n ? "" : " (backcast only)"}` : "";
+
+  const per = [["day", `Day · ${dshort(S.periods.day.date)}`], ["mtd", "Month to date"], ["qtd", "Quarter to date"], ["ytd", "Year to date"]];
+  $("tiles").replaceChildren(...per.map(([k, t]) => { const p = S.periods[k]; return h("div", { class: "card tile" },
+    h("div", { class: "period" }, t), h("div", { class: "net " + cls(p.net) }, smoney(p.net)),
+    h("div", { class: "legs" }, h("span", {}, "Core"), h("span", { class: cls(p.core) }, smoney(p.core)),
+      h("span", {}, "Hedge"), h("span", { class: cls(p.hedge) }, smoney(p.hedge)),
+      h("span", {}, "Hedge offset"), h("span", {}, offs(p.offset)))); }));
+
+  const c = S.cumulative, dates = c.map(r => r[0]);
+  const lastBc = c.reduce((acc, r, i) => r[4] === "backcast" ? i : acc, -1);
+  $("cum-chart").replaceChildren(lineChart({
+    dates, height: 300, yFmt: axisMoney, tipFmt: v => smoney(v),
+    series: [{ name: "Core", color: "var(--s1)", values: c.map(r => r[1]) },
+             { name: "Hedge", color: "var(--s2)", values: c.map(r => r[2]) },
+             { name: "Net", color: "var(--s3)", values: c.map(r => r[3]) }],
+    shadeUntil: lastBc >= 0 ? lastBc : null, shadeLabel: "Backcast: current positions run back",
+  }));
+  $("cum-table").replaceChildren(h("thead", {}, h("tr", {}, ["Date", "Core", "Hedge", "Net", "Source"].map((t, i) => h("th", { class: i === 0 || i === 4 ? "l" : "" }, t)))),
+    h("tbody", {}, c.slice().reverse().map(r => h("tr", {}, td(r[0], "l"), td(money(r[1])), td(money(r[2])), td(money(r[3])), td(r[4], "l")))));
+
+  const mmax = Math.max(...S.monthly.flatMap(m => [Math.abs(m.core), Math.abs(m.hedge), Math.abs(m.net)]));
+  $("month-table").replaceChildren(
+    h("thead", {}, h("tr", {}, ["Month", "Core", "Hedge", "Net", "Core return", "Hedge return", "Hedge offset", "Days"].map((t, i) => h("th", { class: i === 0 ? "l" : "" }, t)))),
+    h("tbody", {}, S.monthly.map(m => h("tr", {},
+      h("td", { class: "l" + (m.backcast_days ? " bc" : "") }, m.month + (m.backcast_days ? (m.backcast_days === m.days ? " (backcast)" : " (part backcast)") : "")),
+      divergingCell(m.core, mmax), divergingCell(m.hedge, mmax), divergingCell(m.net, mmax),
+      td(pct(m.core_ret), cls(m.core_ret)), td(pct(m.hedge_ret), cls(m.hedge_ret)), td(offs(m.offset)), td(m.days)))));
+
+  const dayRow = r => h("tr", {}, h("td", { class: "l" + (r.source === "backcast" ? " bc" : "") }, r.date + (r.source === "gapfill" ? " *" : "")),
+    td(smoney(r.core), cls(r.core)), td(smoney(r.hedge), cls(r.hedge)), td(smoney(r.net ?? (r.core + r.hedge)), cls(r.net ?? (r.core + r.hedge))), td(offs(r.offset)));
+  const dayHead = h("thead", {}, h("tr", {}, ["Date", "Core", "Hedge", "Net", "Offset"].map((t, i) => h("th", { class: i === 0 ? "l" : "" }, t))));
+  $("recent-table").replaceChildren(dayHead.cloneNode(true), h("tbody", {}, S.recent.map(dayRow)));
+  $("worst-table").replaceChildren(dayHead, h("tbody", {}, S.worst_core_days.map(dayRow)));
+}
+
+// ---------- boot ----------
+renderCoverage(); renderCards(); renderPositions();
+show(location.hash.slice(1));
+if (location.protocol.startsWith("http")) setTimeout(() => location.reload(), 15 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
