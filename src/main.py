@@ -136,6 +136,10 @@ def main(argv: list[str] | None = None) -> int:
             log.exception("synthesis failed: %s", e)
             synthesis_md = f"_(synthesis failed: {e})_"
 
+    if not args.dry_run and not args.skip_synthesis:
+        # Saved before the Notion write so the dashboard has it even if Notion fails.
+        state.write_digest(synthesis_md, [s["url"] for s in article_summaries])
+
     if args.dry_run:
         log.info("dry-run: skipping Notion write and seen.json update")
         print("=" * 60)

@@ -1,6 +1,10 @@
 name: Daily Semis Substack Digest
 
 on:
+  # Runs by itself every day at 22:17 UTC (06:17 in Taipei, 17:17 New York).
+  # Change the time here; cron times are always UTC.
+  schedule:
+    - cron: '17 22 * * *'
   workflow_dispatch:
     inputs:
       since_days:
@@ -21,7 +25,9 @@ on:
         default: 'false'
 
 permissions:
-  contents: write
+  contents: write   # commit state/ back to the repo
+  pages: write      # publish the dashboard
+  id-token: write   # required by deploy-pages
 
 concurrency:
   group: digest
@@ -49,7 +55,8 @@ jobs:
       - name: Build CLI flags
         id: flags
         run: |
-          FLAGS="--since-days ${{ inputs.since_days }}"
+          # Scheduled runs have no form inputs, so fall back to the defaults.
+          FLAGS="--since-days ${{ inputs.since_days || '1' }}"
           if [ -n "${{ inputs.authors_filter }}" ]; then
             FLAGS="$FLAGS --authors \"${{ inputs.authors_filter }}\""
           fi
@@ -82,3 +89,27 @@ jobs:
             git commit -m "chore(state): update after digest run $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             git push
           fi
+
+      # The dashboard steps run even if the digest failed, so the page keeps
+      # showing the latest saved data and its "last checked" time.
+      - name: Build dashboard
+        if: ${{ !cancelled() }}
+        run: python -m src.dashboard --days 30
+
+      - name: Upload dashboard
+        if: ${{ !cancelled() }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: run
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

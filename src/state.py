@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SEEN_PATH = ROOT / "state" / "seen.json"
 CACHE_DIR = ROOT / "state" / "cache"
+DIGESTS_DIR = ROOT / "state" / "digests"
 
 
 def load_seen() -> dict[str, dict]:
@@ -64,3 +65,17 @@ def read_recent_summaries(author: str, limit: int = 5) -> list[dict]:
         entries.append((data.get("published_at") or data.get("summarized_at") or "", data))
     entries.sort(key=lambda x: x[0], reverse=True)
     return [d for _, d in entries[:limit]]
+
+
+def write_digest(synthesis_md: str, article_urls: list[str]) -> Path:
+    """Save one run's cross-article synthesis so the dashboard can show it.
+    One file per run, named by UTC timestamp, so reruns never clobber each other."""
+    now = datetime.now(timezone.utc)
+    DIGESTS_DIR.mkdir(parents=True, exist_ok=True)
+    p = DIGESTS_DIR / f"{now.strftime('%Y-%m-%dT%H%M%SZ')}.json"
+    p.write_text(json.dumps({
+        "created_at": now.isoformat(),
+        "synthesis": synthesis_md,
+        "article_urls": article_urls,
+    }, indent=2, ensure_ascii=False) + "\n")
+    return p
