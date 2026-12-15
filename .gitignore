@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+
+# PM dashboard: never commit inputs, outputs or history
+*.xlsx
+!pm_dashboard/coverage_template.xlsx
+*.sqlite
+pm_dashboard/config.yaml
+pm_dashboard/output/
+pm_dashboard/link_test.html
+pm_dashboard/refresh.log

@@ -1,0 +1,9 @@
+# Install on the desktop:  pip install -r pm_dashboard/requirements.txt
+# Bloomberg's API comes from Bloomberg's own package index (see SETUP.md):
+#   pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
+pandas>=2.0
+numpy>=1.24
+openpyxl>=3.1
+PyYAML>=6.0
+requests>=2.31
+python-dateutil>=2.9
