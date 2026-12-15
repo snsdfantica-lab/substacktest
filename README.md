@@ -28,6 +28,17 @@ Set under **Settings → Secrets and variables → Actions → New repository se
 
 If `SUBSTACK_COOKIE` is missing or expired, the run still works but paywalled posts will only get the public preview, with the summary clearly flagged as truncated.
 
+## Live dashboard (GitHub Pages)
+
+Every run also rebuilds a web dashboard and publishes it to GitHub Pages at
+`https://snsdfantica-lab.github.io/substacktest/`. It shows the latest Opus synthesis and the last 30 days of
+article notes, with author, tone and ticker filters. An open tab re-checks for new data every 5 minutes.
+
+- **Schedule:** the workflow runs by itself daily at 22:17 UTC (edit the `cron:` line in `daily.yml`). The **Run workflow** button still works.
+- **One-time setup:** *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
+- **Build locally:** `python -m src.dashboard` writes `site/`; preview with `python -m http.server -d site`.
+- **Visibility:** anyone with the URL can see a Pages site from a public repo.
+
 ## Refreshing the Substack cookie
 
 Substack session cookies generally last several weeks. When the canary check fails, refresh:
@@ -89,13 +100,16 @@ src/
   state.py                     seen.json + per-author cache
   main.py                      orchestrator
   backfill.py                  one-shot history seeding
+  dashboard.py                 builds the GitHub Pages dashboard (site/)
+  dashboard_template.html      the dashboard page
 prompts/
   per_article.md               instructs Sonnet on output format
   synthesis.md                 instructs Opus on cross-author view
 state/
   seen.json                    URLs already summarized (committed)
   cache/<author>/<slug>.json   raw text + past summaries
-tests/test_smoke.py            import + helpers tests (no secrets needed)
+  digests/<timestamp>.json     each run's synthesis (feeds the dashboard)
+tests/test_dashboard.py        dashboard build tests (no secrets needed)
 ```
 
 ## Local dev

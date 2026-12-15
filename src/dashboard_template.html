@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semis Substack Digest</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --ink: #1f1f1d; --ink-2: #5c5c57; --ink-3: #8a8a84;
+    --line: #e4e4df; --accent: #2a5bd7; --chip: #f0f0ec;
+    --bull: #1d7a46; --bear: #b3261e; --mixed: #8a5a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --surface: #1f1f1d; --ink: #ecece8; --ink-2: #b4b4ad; --ink-3: #85857f;
+      --line: #33332f; --accent: #8fb0ff; --chip: #2a2a27;
+      --bull: #6fd19a; --bear: #ff8a80; --mixed: #e3b45a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .meta { color: var(--ink-2); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); display: inline-block; }
+  .dot.fresh { background: var(--bull); }
+  a { color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .stat .label { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat .value.small { font-size: 16px; font-weight: 500; line-height: 1.5; padding-top: 6px; }
+  section.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px; margin-bottom: 16px; }
+  details > summary { cursor: pointer; list-style: none; padding: 14px 0; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; color: var(--ink-3); display: inline-block; width: 1.1em; transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  .synth summary { font-weight: 600; font-size: 17px; }
+  .synth summary .when { font-weight: 400; color: var(--ink-2); font-size: 13px; margin-left: 6px; }
+  .prose h1, .prose h2, .prose h3 { font-size: 15px; margin: 18px 0 6px; }
+  .prose ul { padding-left: 20px; margin: 6px 0; }
+  .prose p { margin: 6px 0; }
+  .prose table { border-collapse: collapse; font-size: 13px; }
+  .prose td, .prose th { border: 1px solid var(--line); padding: 4px 8px; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin: 28px 0 14px; align-items: center; }
+  .filters select, .filters input { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface);
+         border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .filters input { flex: 1; min-width: 160px; }
+  .count { color: var(--ink-2); font-size: 13px; margin-left: auto; }
+  article { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
+  article .byline { color: var(--ink-2); font-size: 13px; }
+  article h2 { font-size: 17px; margin: 2px 0 8px; line-height: 1.35; }
+  article h2 a { color: var(--ink); text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .tag { font-size: 12px; background: var(--chip); border-radius: 999px; padding: 2px 9px; color: var(--ink-2); }
+  .tag.ticker { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); cursor: pointer; border: 0; }
+  .tone::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--ink-3); vertical-align: 1px; }
+  .tone.Bullish::before { background: var(--bull); }
+  .tone.Bearish::before { background: var(--bear); }
+  .tone.Mixed::before { background: var(--mixed); }
+  .full summary { padding: 6px 0 0; color: var(--accent); font-size: 14px; }
+  .empty { color: var(--ink-2); text-align: center; padding: 40px 0; }
+  @media (max-width: 620px) { .stats { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Semis Substack Digest</h1>
+    <div class="meta"><span class="dot" id="fresh-dot"></span><span id="updated">Loading…</span></div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Articles, last 7 days</div><div class="value" id="s-articles">–</div></div>
+    <div class="stat"><div class="label">Authors, last 7 days</div><div class="value" id="s-authors">–</div></div>
+    <div class="stat"><div class="label">Most-named tickers, 7 days</div><div class="value small" id="s-tickers">–</div></div>
+  </div>
+
+  <section class="card synth" id="synth" hidden>
+    <details open><summary>Latest synthesis <span class="when" id="synth-when"></span></summary>
+      <div class="prose" id="synth-body"></div>
+    </details>
+  </section>
+
+  <div class="filters">
+    <select id="f-author" aria-label="Filter by author"><option value="">All authors</option></select>
+    <select id="f-tone" aria-label="Filter by tone">
+      <option value="">Any tone</option><option>Bullish</option><option>Bearish</option><option>Mixed</option><option>Neutral</option>
+    </select>
+    <input id="f-search" type="search" placeholder="Search title or ticker (e.g. TSM)" aria-label="Search">
+    <span class="count" id="count"></span>
+  </div>
+
+  <div id="list"></div>
+</main>
+
+<script>
+(() => {
+  const REFRESH_MS = 5 * 60 * 1000;   // re-read data.json every 5 minutes
+  let data = null;
+  let lastGenerated = null;
+  const $ = id => document.getElementById(id);
+
+  const rel = iso => {
+    const s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 90) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400 * 2) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " days ago";
+  };
+  const day = iso => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "#";
+  const el = (tag, attrs = {}, text) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  function renderHeader() {
+    const ageH = (Date.now() - new Date(data.generated_at).getTime()) / 3.6e6;
+    $("fresh-dot").classList.toggle("fresh", ageH < 26);
+    $("updated").textContent = `Last checked ${rel(data.generated_at)} · showing the last ${data.window_days} days · this page refreshes itself`;
+    $("s-articles").textContent = data.stats.articles_7d;
+    $("s-authors").textContent = data.stats.authors_7d;
+    const top = data.stats.top_tickers_7d;
+    $("s-tickers").textContent = top.length ? top.map(([t, n]) => `${t} (${n})`).join(", ") : "None yet";
+
+    const syn = data.latest_synthesis;
+    $("synth").hidden = !syn;
+    if (syn) {
+      $("synth-when").textContent = `${day(syn.created_at)} · ${syn.article_count} articles`;
+      $("synth-body").innerHTML = syn.html;   // sanitized when built
+    }
+
+    const sel = $("f-author"), keep = sel.value;
+    sel.length = 1;
+    data.authors.forEach(a => sel.add(new Option(a, a)));
+    sel.value = data.authors.includes(keep) ? keep : "";
+  }
+
+  function renderList() {
+    const author = $("f-author").value, tone = $("f-tone").value;
+    const q = $("f-search").value.trim().toLowerCase();
+    const rows = data.articles.filter(a =>
+      (!author || a.author === author) &&
+      (!tone || a.tone === tone) &&
+      (!q || a.title.toLowerCase().includes(q) || a.tickers.some(t => t.toLowerCase() === q) || a.author.toLowerCase().includes(q)));
+
+    $("count").textContent = `${rows.length} of ${data.articles.length} articles`;
+    const list = $("list");
+    list.replaceChildren();
+    if (!rows.length) {
+      list.append(el("div", { class: "empty" }, data.articles.length ? "No articles match these filters." : "No articles yet. They appear here after the next digest run."));
+      return;
+    }
+    for (const a of rows) {
+      const card = el("article");
+      card.append(el("div", { class: "byline" }, `${a.author} · ${day(a.published_at)}`));
+      const h = el("h2"), link = el("a", { href: safeUrl(a.url), target: "_blank", rel: "noopener" }, a.title);
+      h.append(link); card.append(h);
+
+      const tags = el("div", { class: "tags" });
+      tags.append(el("span", { class: `tag tone ${a.tone}` }, a.tone));
+      if (a.paywalled_truncated) tags.append(el("span", { class: "tag" }, "Preview only (paywall)"));
+      for (const t of a.tickers) {
+        const b = el("button", { class: "tag ticker", title: `Show articles naming ${t}` }, t);
+        b.onclick = () => { $("f-search").value = t; renderList(); };
+        tags.append(b);
+      }
+      card.append(tags);
+
+      const tl = el("div", { class: "prose" }); tl.innerHTML = a.tldr_html; card.append(tl);
+      const det = el("details", { class: "full" });
+      det.append(el("summary", {}, "Full note"));
+      const body = el("div", { class: "prose" }); body.innerHTML = a.summary_html;
+      det.append(body); card.append(det);
+      list.append(card);
+    }
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      const next = await res.json();
+      const changed = next.generated_at !== lastGenerated;
+      data = next; lastGenerated = next.generated_at;
+      renderHeader();
+      if (changed) renderList();
+    } catch (e) {
+      $("updated").textContent = data ? `Last checked ${rel(data.generated_at)} · couldn't reach the server just now` : "Couldn't load data.json";
+    }
+  }
+
+  ["f-author", "f-tone"].forEach(id => $(id).addEventListener("change", renderList));
+  $("f-search").addEventListener("input", renderList);
+  load();
+  setInterval(load, REFRESH_MS);
+})();
+</script>
+</body>
+</html>
